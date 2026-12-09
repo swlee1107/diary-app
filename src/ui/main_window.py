@@ -69,26 +69,26 @@ class MainWindow(tk.Tk):
             self.bind("<Configure>", self._on_window_configure)
 
     def _build_ui(self):
-        # Main container with paned window
+        # Toolbar (top) - pack first to reserve top space
+        self._build_toolbar()
+
+        # Status bar (bottom) - pack next to reserve bottom space
+        self.status_bar = StatusBar(self)
+        self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
+
+        # Main container with paned window (fills remaining space)
         self.main_paned = ttk.PanedWindow(self, orient=tk.HORIZONTAL)
         self.main_paned.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
-        # Left panel (Calendar + List)
+        # Left panel (Calendar + List) - smaller weight so calendar isn't too wide
         left_panel = ttk.Frame(self.main_paned)
-        self.main_paned.add(left_panel, weight=1)
+        self.main_paned.add(left_panel, weight=0)
         self._build_left_panel(left_panel)
 
-        # Right panel (Preview)
+        # Right panel (Preview) - takes remaining space
         right_panel = ttk.Frame(self.main_paned)
         self.main_paned.add(right_panel, weight=1)
         self._build_right_panel(right_panel)
-
-        # Toolbar (top)
-        self._build_toolbar()
-
-        # Status bar (bottom)
-        self.status_bar = StatusBar(self)
-        self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
 
     def _build_toolbar(self):
         self.toolbar = Toolbar(self)
@@ -138,9 +138,12 @@ class MainWindow(tk.Tk):
         ttk.Button(nav_frame, text="▶", width=3, command=self._next_month).pack(side=tk.RIGHT)
         ttk.Button(nav_frame, text="오늘", command=self._go_today).pack(side=tk.RIGHT, padx=5)
 
-        # Calendar grid
-        self.cal_grid = ttk.Frame(cal_frame)
-        self.cal_grid.pack()
+        # Calendar grid container (to center the actual grid)
+        grid_container = ttk.Frame(cal_frame)
+        grid_container.pack(fill=tk.X)
+        
+        self.cal_grid = ttk.Frame(grid_container)
+        self.cal_grid.pack(anchor=tk.CENTER)
 
         # Entry list section
         list_frame = ttk.LabelFrame(parent, text="📋 일기 목록", padding=5)
