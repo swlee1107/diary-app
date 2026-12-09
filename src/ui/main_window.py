@@ -69,30 +69,34 @@ class MainWindow(tk.Tk):
             self.bind("<Configure>", self._on_window_configure)
 
     def _build_ui(self):
-        # Toolbar (top) - pack first to reserve top space
+        # Root grid: toolbar(top), body(middle), statusbar(bottom)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+
+        # 1. Toolbar (Top) - row 0
         self._build_toolbar()
+        self.toolbar.grid(row=0, column=0, sticky="ew")
 
-        # Status bar (bottom) - pack next to reserve bottom space
-        self.status_bar = StatusBar(self)
-        self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
-
-        # Main container with paned window (fills remaining space)
+        # 2. Main Body (Paned Window) - row 1
         self.main_paned = ttk.PanedWindow(self, orient=tk.HORIZONTAL)
-        self.main_paned.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+        self.main_paned.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
 
-        # Left panel (Calendar + List) - smaller weight so calendar isn't too wide
-        left_panel = ttk.Frame(self.main_paned)
-        self.main_paned.add(left_panel, weight=0)
-        self._build_left_panel(left_panel)
+        # Left Panel (Calendar + List) - fixed width ~350px
+        self.left_panel = ttk.Frame(self.main_paned, width=350)
+        self.main_paned.add(self.left_panel, weight=0)
+        self._build_left_panel(self.left_panel)
 
-        # Right panel (Preview) - takes remaining space
-        right_panel = ttk.Frame(self.main_paned)
-        self.main_paned.add(right_panel, weight=1)
-        self._build_right_panel(right_panel)
+        # Right Panel (Preview) - takes all remaining space
+        self.right_panel = ttk.Frame(self.main_paned)
+        self.main_paned.add(self.right_panel, weight=1)
+        self._build_right_panel(self.right_panel)
+
+        # 3. Status bar (Bottom) - row 2
+        self.status_bar = StatusBar(self)
+        self.status_bar.grid(row=2, column=0, sticky="ew")
 
     def _build_toolbar(self):
         self.toolbar = Toolbar(self)
-        self.toolbar.pack(fill=tk.X)
 
         # Left buttons
         self.toolbar.add_button("new", "➕ 새로 쓰기 (Ctrl+N)", self._new_entry, side="left")
@@ -124,13 +128,16 @@ class MainWindow(tk.Tk):
         Tooltip(self.toolbar.get_button("theme"), "다크/라이트 모드 토글 (Ctrl+D)")
 
     def _build_left_panel(self, parent):
-        # Calendar section - use fill=tk.NONE so it doesn't stretch across the whole width
-        cal_frame = ttk.LabelFrame(parent, text="📅 달력", padding=10)
-        cal_frame.pack(fill=tk.NONE, anchor=tk.W, pady=(0, 5))
+        # Parent uses pack; fill both so calendar and list share the same width
+        parent.pack(fill=tk.BOTH, expand=True)
+
+        # --- Calendar section (plain frame, no LabelFrame) ---
+        cal_frame = ttk.Frame(parent, padding=10)
+        cal_frame.pack(fill=tk.X, pady=(0, 10))
 
         # Month navigation
         nav_frame = ttk.Frame(cal_frame)
-        nav_frame.pack(fill=tk.X, pady=(0, 5))
+        nav_frame.pack(fill=tk.X, pady=(0, 8))
 
         ttk.Button(nav_frame, text="◀", width=3, command=self._prev_month).pack(side=tk.LEFT)
         self.month_label = ttk.Label(nav_frame, text="", font=("Segoe UI", 10, "bold"))
@@ -138,17 +145,16 @@ class MainWindow(tk.Tk):
         ttk.Button(nav_frame, text="▶", width=3, command=self._next_month).pack(side=tk.RIGHT)
         ttk.Button(nav_frame, text="오늘", command=self._go_today).pack(side=tk.RIGHT, padx=5)
 
-        # Calendar grid container with proper grid layout
-        grid_container = ttk.Frame(cal_frame)
-        grid_container.pack(fill=tk.BOTH, expand=True)
-        
-        self.cal_grid = ttk.Frame(grid_container)
-        self.cal_grid.grid(row=0, column=0, sticky="nsew")
-        
-# Calendar grid configuration moved to _update_calendar for proper scope
+        # Calendar grid - uses grid with uniform column weights
+        self.cal_grid = ttk.Frame(cal_frame)
+        self.cal_grid.pack(fill=tk.X)
 
-        # Entry list section
-        list_frame = ttk.LabelFrame(parent, text="📋 일기 목록", padding=5)
+        # Configure 7 equal columns for the calendar grid
+        for i in range(7):
+            self.cal_grid.columnconfigure(i, weight=1, uniform="cal")
+
+        # --- Entry list section (plain frame, no LabelFrame) ---
+        list_frame = ttk.Frame(parent, padding=(10, 0, 10, 10))
         list_frame.pack(fill=tk.BOTH, expand=True)
 
         # Treeview with columns
@@ -305,7 +311,7 @@ class MainWindow(tk.Tk):
         days = ["일", "월", "화", "수", "목", "금", "토"]
         for i, d in enumerate(days):
             lbl = ttk.Label(self.cal_grid, text=d, width=6, anchor=tk.CENTER, font=("Segoe UI", 9, "bold"))
-            lbl.grid(row=0, column=i, padx=1, pady=1)
+            lbl.grid(row=0, column=i, padx=2, pady=2, sticky="ew")
             if i == 0:  # Sunday
                 lbl.config(foreground="#e74c3c")
             elif i == 6:  # Saturday
@@ -318,15 +324,16 @@ class MainWindow(tk.Tk):
         for r, week in enumerate(weeks, 1):
             for c, day in enumerate(week):
                 if day == 0:
+                    # Empty cell - still need a placeholder to maintain grid structure
+                    placeholder = ttk.Frame(self.cal_grid, width=1)
+                    placeholder.grid(row=r, column=c, padx=2, pady=2, sticky="ew")
                     continue
 
                 btn = ttk.Button(
-                    self.cal_grid, text=str(day), width=6,  # 더 넓은 버튼
+                    self.cal_grid, text=str(day), width=6,
                     command=lambda d=day: self._on_calendar_click(d)
                 )
-                # 스타일 적용을 위해 sticky를 더 구체적으로 설정
-                btn.grid(row=r, column=c, padx=2, pady=2, sticky="nsew")
-                btn.grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
+                btn.grid(row=r, column=c, padx=2, pady=2, sticky="ew")
 
                 # Highlight today
                 if (day == today.day and self.current_month == today.month
