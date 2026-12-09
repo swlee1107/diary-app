@@ -124,9 +124,9 @@ class MainWindow(tk.Tk):
         Tooltip(self.toolbar.get_button("theme"), "다크/라이트 모드 토글 (Ctrl+D)")
 
     def _build_left_panel(self, parent):
-        # Calendar section
+        # Calendar section - use fill=tk.NONE so it doesn't stretch across the whole width
         cal_frame = ttk.LabelFrame(parent, text="📅 달력", padding=10)
-        cal_frame.pack(fill=tk.X, pady=(0, 5))
+        cal_frame.pack(fill=tk.NONE, anchor=tk.W, pady=(0, 5))
 
         # Month navigation
         nav_frame = ttk.Frame(cal_frame)
@@ -145,16 +145,7 @@ class MainWindow(tk.Tk):
         self.cal_grid = ttk.Frame(grid_container)
         self.cal_grid.grid(row=0, column=0, sticky="nsew")
         
-        # Configure grid weights for equal column distribution
-        days_count = len(days)
-        for i in range(days_count):
-            grid_container.grid_columnconfigure(i, weight=1)
-        grid_container.grid_rowconfigure(0, weight=1)
-        
-        # Make calendar buttons wider to accommodate font
-        # Also configure grid for day buttons
-        self.cal_grid.grid_columnconfigure(range(7), weight=1)
-        self.cal_grid.grid_rowconfigure(range(6), weight=1)
+# Calendar grid configuration moved to _update_calendar for proper scope
 
         # Entry list section
         list_frame = ttk.LabelFrame(parent, text="📋 일기 목록", padding=5)
