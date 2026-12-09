@@ -1,0 +1,16 @@
+# Development dependencies for diary-app
+# Install with: pip install -r requirements-dev.txt
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# Code quality
+black>=23.0.0
+ruff>=0.1.0
+
+# Optional: Rich HTML preview (requires WebKit on Linux)
+# tkinterweb>=3.24.0
+
+# Optional: Building standalone executables
+# nuitka>=1.8.0

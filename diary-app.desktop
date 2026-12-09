@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.1
+Type=Application
+Name=My Diary
+Name[ko]=내 일기장
+Comment=Lightweight cross-platform diary application
+Comment[ko]=가벼운 크로스플랫폼 일기장 애플리케이션
+Exec=diary-app
+Icon=diary-app
+Terminal=false
+Categories=Office;Utility;
+Keywords=diary;journal;notes;memo;
+StartupNotify=true
+MimeType=text/markdown;text/plain;

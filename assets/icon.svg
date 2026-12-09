@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Diary App Icon - Book with pen -->
+  <defs>
+    <linearGradient id="bookGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#3498db;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2980b9;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="pageGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f0f0f0;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Book cover -->
+  <path d="M8 6 L56 6 L56 54 Q56 58 52 58 L12 58 Q8 58 8 54 Z" fill="url(#bookGradient)" stroke="#1a5276" stroke-width="1"/>
+  
+  <!-- Book spine -->
+  <path d="M8 6 L8 54" fill="none" stroke="#1a5276" stroke-width="2" opacity="0.3"/>
+  
+  <!-- Pages -->
+  <path d="M12 10 L52 10 L52 50 L12 50 Z" fill="url(#pageGradient)" stroke="#ddd" stroke-width="0.5"/>
+  <path d="M14 12 L50 12 L50 48 L14 48 Z" fill="#fafafa" stroke="none"/>
+  
+  <!-- Lines on page -->
+  <g stroke="#e0e0e0" stroke-width="0.5">
+    <line x1="18" y1="20" x2="46" y2="20"/>
+    <line x1="18" y1="28" x2="46" y2="28"/>
+    <line x1="18" y1="36" x2="40" y2="36"/>
+  </g>
+  
+  <!-- Pen icon on top -->
+  <g transform="translate(38, 4)">
+    <!-- Pen body -->
+    <path d="M8 0 L10 0 L10 16 Q10 18 8 18 L6 18 Q4 18 4 16 L4 0 Z" fill="#f39c12" stroke="#b7950b" stroke-width="0.5"/>
+    <!-- Pen clip -->
+    <path d="M6 2 L8 2 L8 6 L6 6 Z" fill="#ecf0f1"/>
+    <!-- Pen tip -->
+    <path d="M5 18 L9 18 L7 22 Z" fill="#7f8c8d"/>
+  </g>
+  
+  <!-- Bookmark ribbon -->
+  <path d="M52 6 L52 18 Q52 22 48 22 L44 22 Q40 22 40 18 L40 6 Z" fill="#e74c3c" stroke="#c0392b" stroke-width="0.5"/>
+  <path d="M46 10 L46 20" fill="none" stroke="#c0392b" stroke-width="0.5" opacity="0.5"/>
+</svg>
