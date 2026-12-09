@@ -125,7 +125,7 @@ class MainWindow(tk.Tk):
 
     def _build_left_panel(self, parent):
         # Calendar section
-        cal_frame = ttk.LabelFrame(parent, text="📅 달력", padding=5)
+        cal_frame = ttk.LabelFrame(parent, text="📅 달력", padding=10)
         cal_frame.pack(fill=tk.X, pady=(0, 5))
 
         # Month navigation
@@ -138,12 +138,23 @@ class MainWindow(tk.Tk):
         ttk.Button(nav_frame, text="▶", width=3, command=self._next_month).pack(side=tk.RIGHT)
         ttk.Button(nav_frame, text="오늘", command=self._go_today).pack(side=tk.RIGHT, padx=5)
 
-        # Calendar grid container (to center the actual grid)
+        # Calendar grid container with proper grid layout
         grid_container = ttk.Frame(cal_frame)
-        grid_container.pack(fill=tk.X)
+        grid_container.pack(fill=tk.BOTH, expand=True)
         
         self.cal_grid = ttk.Frame(grid_container)
-        self.cal_grid.pack(anchor=tk.CENTER)
+        self.cal_grid.grid(row=0, column=0, sticky="nsew")
+        
+        # Configure grid weights for equal column distribution
+        days_count = len(days)
+        for i in range(days_count):
+            grid_container.grid_columnconfigure(i, weight=1)
+        grid_container.grid_rowconfigure(0, weight=1)
+        
+        # Make calendar buttons wider to accommodate font
+        # Also configure grid for day buttons
+        self.cal_grid.grid_columnconfigure(range(7), weight=1)
+        self.cal_grid.grid_rowconfigure(range(6), weight=1)
 
         # Entry list section
         list_frame = ttk.LabelFrame(parent, text="📋 일기 목록", padding=5)
@@ -302,7 +313,7 @@ class MainWindow(tk.Tk):
         # Day headers
         days = ["일", "월", "화", "수", "목", "금", "토"]
         for i, d in enumerate(days):
-            lbl = ttk.Label(self.cal_grid, text=d, width=4, anchor=tk.CENTER, font=("Segoe UI", 9, "bold"))
+            lbl = ttk.Label(self.cal_grid, text=d, width=6, anchor=tk.CENTER, font=("Segoe UI", 9, "bold"))
             lbl.grid(row=0, column=i, padx=1, pady=1)
             if i == 0:  # Sunday
                 lbl.config(foreground="#e74c3c")
@@ -319,9 +330,11 @@ class MainWindow(tk.Tk):
                     continue
 
                 btn = ttk.Button(
-                    self.cal_grid, text=str(day), width=4,
+                    self.cal_grid, text=str(day), width=6,  # 더 넓은 버튼
                     command=lambda d=day: self._on_calendar_click(d)
                 )
+                # 스타일 적용을 위해 sticky를 더 구체적으로 설정
+                btn.grid(row=r, column=c, padx=2, pady=2, sticky="nsew")
                 btn.grid(row=r, column=c, padx=1, pady=1, sticky="nsew")
 
                 # Highlight today
