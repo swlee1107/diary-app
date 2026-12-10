@@ -69,20 +69,17 @@ class MainWindow(tk.Tk):
             self.bind("<Configure>", self._on_window_configure)
 
     def _build_ui(self):
-        # 0. Menu bar (Top)
-        self._build_menu_bar()
-
         # Root grid: toolbar(top), body(middle), statusbar(bottom)
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
+        self.rowconfigure(1, weight=1)
 
-        # 1. Toolbar (Top) - row 1
+        # 1. Toolbar (Top) - row 0
         self._build_toolbar()
-        self.toolbar.grid(row=1, column=0, sticky="ew")
+        self.toolbar.grid(row=0, column=0, sticky="ew")
 
-        # 2. Main Body (Paned Window) - row 2
+        # 2. Main Body (Paned Window) - row 1
         self.main_paned = ttk.PanedWindow(self, orient=tk.HORIZONTAL)
-        self.main_paned.grid(row=2, column=0, sticky="nsew", padx=10, pady=10)
+        self.main_paned.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
 
         # Left Panel (Calendar + List) - fixed width ~350px
         self.left_panel = ttk.Frame(self.main_paned, width=350)
@@ -94,62 +91,25 @@ class MainWindow(tk.Tk):
         self.main_paned.add(self.right_panel, weight=1)
         self._build_right_panel(self.right_panel)
 
-        # 3. Status bar (Bottom) - row 3
+        # 3. Status bar (Bottom) - row 2
         self.status_bar = StatusBar(self)
-        self.status_bar.grid(row=3, column=0, sticky="ew")
-
-    def _build_menu_bar(self):
-        self.menu_bar = tk.Menu(self)
-
-        # 1. 파일 (File)
-        file_menu = tk.Menu(self.menu_bar, tearoff=0)
-        file_menu.add_command(label="➕ 새 일기 작성", command=self._new_entry, accelerator="Ctrl+N")
-        file_menu.add_separator()
-
-        # Export submenu
-        export_menu = tk.Menu(file_menu, tearoff=0)
-        export_menu.add_command(label="Markdown (*.md)", command=self._export_markdown)
-        export_menu.add_command(label="HTML (*.html)", command=self._export_html)
-        export_menu.add_command(label="JSON (*.json)", command=self._export_json)
-        file_menu.add_cascade(label="📤 내보내기", menu=export_menu)
-
-        file_menu.add_separator()
-        file_menu.add_command(label="종료", command=self._on_close, accelerator="Alt+F4")
-        self.menu_bar.add_cascade(label="파일", menu=file_menu)
-
-        # 2. 편집 (Edit)
-        edit_menu = tk.Menu(self.menu_bar, tearoff=0)
-        edit_menu.add_command(label="✏️ 선택 항목 수정", command=self._edit_selected, accelerator="Enter")
-        edit_menu.add_command(label="🗑️ 선택 항목 삭제", command=self._delete_entry, accelerator="Delete")
-        edit_menu.add_separator()
-        edit_menu.add_command(label="🔍 검색", command=self._focus_search, accelerator="Ctrl+F")
-        self.menu_bar.add_cascade(label="편집", menu=edit_menu)
-
-        # 3. 보기 (View)
-        view_menu = tk.Menu(self.menu_bar, tearoff=0)
-        view_menu.add_command(label="🌙/☀️ 테마 전환", command=self._toggle_theme, accelerator="Ctrl+D")
-        view_menu.add_command(label="🔄 새로고침", command=self._refresh, accelerator="F5")
-        self.menu_bar.add_cascade(label="보기", menu=view_menu)
-
-        # 4. 설정 (Settings)
-        self.menu_bar.add_command(label="⚙️ 설정", command=self._show_settings)
-
-        self.configure(menu=self.menu_bar)
+        self.status_bar.grid(row=2, column=0, sticky="ew")
 
     def _build_toolbar(self):
         self.toolbar = Toolbar(self)
 
-        # Left buttons - essential primary actions only
-        self.toolbar.add_button("new", "➕ 새로 쓰기", self._new_entry, side="left")
-        self.toolbar.add_button("edit", "✏️ 수정", self._edit_selected, side="left")
-        self.toolbar.add_button("delete", "🗑️ 삭제", self._delete_entry, side="left")
+        # Left buttons
+        self.toolbar.add_button("new", "➕ 새로 쓰기 (Ctrl+N)", self._new_entry, side="left")
+        self.toolbar.add_button("edit", "✏️ 수정 (Enter)", self._edit_selected, side="left")
+        self.toolbar.add_button("delete", "🗑️ 삭제 (Del)", self._delete_entry, side="left")
 
-        ttk.Separator(self.toolbar, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=8)
+        ttk.Separator(self.toolbar, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
-        self.toolbar.add_button("theme", "🌙 테마", self._toggle_theme, side="left")
+        self.toolbar.add_button("theme", "🌙 다크모드 (Ctrl+D)", self._toggle_theme, side="left")
+        self.toolbar.add_button("settings", "⚙️ 설정", self._show_settings, side="left")
 
         # Search (right side)
-        ttk.Label(self.toolbar, text="🔍").pack(side=tk.RIGHT, padx=(5, 2))
+        ttk.Label(self.toolbar, text="검색:").pack(side=tk.RIGHT, padx=(10, 5))
         self.toolbar.search_entry.pack(side=tk.RIGHT, padx=(0, 5))
         self.toolbar.search_entry.bind("<Return>", lambda e: self._search())
         self.toolbar.search_entry.bind("<Escape>", lambda e: self._clear_search())
