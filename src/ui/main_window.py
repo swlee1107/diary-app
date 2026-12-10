@@ -121,9 +121,6 @@ class MainWindow(tk.Tk):
         Tooltip(self.toolbar.get_button("theme"), "다크/라이트 모드 토글 (Ctrl+D)")
 
     def _build_left_panel(self, parent):
-        # Parent uses pack; fill both so calendar and list share the same width
-        parent.pack(fill=tk.BOTH, expand=True)
-
         # --- Calendar section (plain frame, no LabelFrame) ---
         cal_frame = ttk.Frame(parent, padding=10)
         cal_frame.pack(fill=tk.X, pady=(0, 10))
