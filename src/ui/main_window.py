@@ -1,7 +1,9 @@
 """Main application window with calendar, entry list, and preview."""
 
+import sys
 import tkinter as tk
 from datetime import date, datetime
+from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
@@ -26,6 +28,65 @@ from src.utils.date_utils import (
 from src.utils.exporter import export_to_html, export_to_json, export_to_markdown
 
 
+def _setup_window_icon(window: tk.Tk | tk.Toplevel):
+    """Set application window icon safely across platforms."""
+    try:
+        assets_dir = Path(__file__).parent.parent.parent / "assets"
+        ico_file = assets_dir / "icon.ico"
+        png_file = assets_dir / "icon.png"
+
+        if sys.platform == "win32" and ico_file.exists():
+            window.iconbitmap(default=str(ico_file))
+        elif png_file.exists():
+            img = tk.PhotoImage(file=str(png_file))
+            window.iconphoto(True, img)
+            window._icon_img = img
+    except Exception:
+        pass
+
+
+def _is_system_dark_mode() -> bool:
+    """Detect system dark mode on Windows or Linux."""
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            registry = winreg.ConnectRegistry(None, winreg.HKEY_CURRENT_USER)
+            key = winreg.OpenKey(
+                registry,
+                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            )
+            value, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+            winreg.CloseKey(key)
+            return value == 0
+        except Exception:
+            return False
+    elif sys.platform.startswith("linux"):
+        import subprocess
+
+        try:
+            out = subprocess.check_output(
+                ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip().lower()
+            if "dark" in out:
+                return True
+        except Exception:
+            pass
+        try:
+            out = subprocess.check_output(
+                ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip().lower()
+            if "dark" in out:
+                return True
+        except Exception:
+            pass
+    return False
+
+
 class MainWindow(tk.Tk):
     """Main application window."""
 
@@ -39,6 +100,8 @@ class MainWindow(tk.Tk):
         self.title("📔 My Diary")
         self.geometry(f"{self.config.window_width}x{self.config.window_height}")
         self.minsize(800, 500)
+
+        _setup_window_icon(self)
 
         if self.config.start_maximized:
             self.state("zoomed")

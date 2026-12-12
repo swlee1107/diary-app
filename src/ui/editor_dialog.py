@@ -32,10 +32,8 @@ class EditorDialog(tk.Toplevel):
         self._dirty = False
 
         # Draft file path for crash recovery
-        from pathlib import Path
-
-        import platformdirs
-        draft_dir = Path(platformdirs.user_cache_dir("diary-app", "DiaryApp"))
+        from src.utils.paths import get_user_cache_dir
+        draft_dir = get_user_cache_dir("diary-app")
         draft_dir.mkdir(parents=True, exist_ok=True)
         self._draft_path = draft_dir / f"draft_{entry_date}.txt"
 

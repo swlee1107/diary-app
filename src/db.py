@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-import platformdirs
+from src.utils.paths import get_user_data_dir
 
 
 @dataclass
@@ -22,7 +22,7 @@ class Entry:
 
 def get_db_path() -> Path:
     """Get platform-appropriate database path."""
-    return Path(platformdirs.user_data_dir("diary-app", "DiaryApp")) / "diary.db"
+    return get_user_data_dir("diary-app") / "diary.db"
 
 
 DB_PATH = get_db_path()

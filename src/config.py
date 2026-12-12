@@ -1,10 +1,20 @@
 """Configuration management with JSON persistence."""
 
 import json
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import platformdirs
+from src.utils.paths import get_user_config_dir
+
+
+def _default_font_family() -> str:
+    """Choose platform-appropriate default UI font."""
+    if sys.platform == "win32":
+        return "Segoe UI"
+    elif sys.platform == "darwin":
+        return ".AppleSystemUIFont"
+    return "sans-serif"
 
 
 @dataclass
@@ -12,7 +22,7 @@ class AppConfig:
     """Application configuration."""
     # UI Settings
     theme: str = "system"           # "light", "dark", "system"
-    font_family: str = "Segoe UI"
+    font_family: str = _default_font_family()
     font_size: int = 10
     editor_font_size: int = 11
 
@@ -23,6 +33,8 @@ class AppConfig:
     remember_window_size: bool = True
     window_width: int = 1000
     window_height: int = 650
+    window_x: int = 0
+    window_y: int = 0
 
     # Editor
     show_line_numbers: bool = False
@@ -49,7 +61,7 @@ def _get_config_dir() -> Path:
     """Get config directory, respecting test override."""
     if _CONFIG_DIR_OVERRIDE is not None:
         return _CONFIG_DIR_OVERRIDE
-    return Path(platformdirs.user_config_dir("diary-app", "DiaryApp"))
+    return get_user_config_dir("diary-app")
 
 
 def _get_config_path() -> Path:
