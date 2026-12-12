@@ -11,12 +11,19 @@ from src.config import AppConfig, load_config, save_config
 from src.db import (
     delete_entry,
     get_date_range,
+    get_due_capsules,
     get_entry,
     get_entry_count,
+    get_month_heat,
+    get_mood_stats,
+    get_on_this_day,
+    get_streak,
     init_db,
     list_entries,
+    mark_capsule_opened,
     search_entries,
 )
+from src.ui.capsule_dialog import CapsuleDialog, _days_until
 from src.ui.editor_dialog import EditorDialog
 from src.ui.preview_pane import PreviewPane
 from src.ui.widgets import SearchableTreeview, StatusBar, Toolbar, Tooltip
@@ -26,6 +33,25 @@ from src.utils.date_utils import (
     today_iso,
 )
 from src.utils.exporter import export_to_html, export_to_json, export_to_markdown
+
+# 잔디 캘린더 강도 단계: 글자 수 → 0(없음)~4(진함)
+_HEAT_COLORS_LIGHT = ["#ffffff", "#d8f3d3", "#a5d9a8", "#5cb85c", "#2e7d32"]
+_HEAT_COLORS_DARK = ["#3a3a3a", "#1c4520", "#2d6a33", "#3f9143", "#6fce74"]
+_HEAT_FG_LIGHT = ["#333333", "#1b5e20", "#143d17", "#ffffff", "#ffffff"]
+_HEAT_FG_DARK = ["#e0e0e0", "#c8e6c9", "#ffffff", "#ffffff", "#0f2b11"]
+
+
+def _heat_level(content_length: int) -> int:
+    """Map content length to a 0-4 intensity level for the calendar heat map."""
+    if content_length <= 0:
+        return 0
+    if content_length <= 100:
+        return 1
+    if content_length <= 500:
+        return 2
+    if content_length <= 1500:
+        return 3
+    return 4
 
 
 def _setup_window_icon(window: tk.Tk | tk.Toplevel):
@@ -131,6 +157,9 @@ class MainWindow(tk.Tk):
         if self.config.remember_window_size:
             self.bind("<Configure>", self._on_window_configure)
 
+        # Check for arrived time capsules shortly after startup
+        self.after(500, self._check_due_capsules)
+
     def _build_ui(self):
         # Root grid: toolbar(top), body(middle), statusbar(bottom)
         self.columnconfigure(0, weight=1)
@@ -165,6 +194,7 @@ class MainWindow(tk.Tk):
         self.toolbar.add_button("new", "➕ 새로 쓰기 (Ctrl+N)", self._new_entry, side="left")
         self.toolbar.add_button("edit", "✏️ 수정 (Enter)", self._edit_selected, side="left")
         self.toolbar.add_button("delete", "🗑️ 삭제 (Del)", self._delete_entry, side="left")
+        self.toolbar.add_button("capsule", "⏳ 타임캡슐", self._open_capsules, side="left")
 
         ttk.Separator(self.toolbar, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
@@ -181,6 +211,7 @@ class MainWindow(tk.Tk):
         Tooltip(self.toolbar.get_button("new"), "새 일기 작성 (Ctrl+N)")
         Tooltip(self.toolbar.get_button("edit"), "선택한 일기 수정 (Enter)")
         Tooltip(self.toolbar.get_button("delete"), "선택한 일기 삭제 (Delete)")
+        Tooltip(self.toolbar.get_button("capsule"), "미래의 나에게 편지 쓰기")
         Tooltip(self.toolbar.get_button("theme"), "다크/라이트 모드 토글 (Ctrl+D)")
 
     def _build_left_panel(self, parent):
@@ -205,6 +236,14 @@ class MainWindow(tk.Tk):
         # Configure 7 equal columns for the calendar grid
         for i in range(7):
             self.cal_grid.columnconfigure(i, weight=1, uniform="cal")
+
+        # --- Mood stats section (calendar 하단 한 줄) ---
+        stats_frame = ttk.Frame(parent, padding=(10, 5, 10, 10))
+        stats_frame.pack(fill=tk.X)
+        self.mood_stats_label = ttk.Label(
+            stats_frame, text="", font=("Segoe UI", 9), foreground="#7f8c8d"
+        )
+        self.mood_stats_label.pack(anchor=tk.W)
 
         # --- Entry list section (plain frame, no LabelFrame) ---
         list_frame = ttk.Frame(parent, padding=(10, 0, 10, 10))
@@ -244,6 +283,21 @@ class MainWindow(tk.Tk):
         self.tree.bind("<Return>", lambda e: self._edit_selected())
 
     def _build_right_panel(self, parent):
+        # 회상 카드 (작년 오늘) - preview 위에 표시
+        self.memory_frame = ttk.Frame(parent)
+        self.memory_label = ttk.Label(
+            self.memory_frame, text="", font=("Segoe UI", 9), foreground="#8e7cc3",
+            cursor="hand2",
+        )
+        self.memory_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.memory_open_btn = ttk.Button(self.memory_frame, text="열기 →", width=8,
+                                          command=self._open_memory_entry)
+        self.memory_open_btn.pack(side=tk.RIGHT, padx=(5, 0))
+        self.memory_label.bind("<Button-1>", lambda e: self._open_memory_entry())
+        self._memory_entry_date: str | None = None
+        self.memory_frame.pack(fill=tk.X, pady=(0, 5))
+        self.memory_frame.pack_forget()  # 회상할 일기가 있을 때만 표시
+
         self.preview_pane = PreviewPane(parent)
         self.preview_pane.pack(fill=tk.BOTH, expand=True)
 
@@ -291,8 +345,20 @@ class MainWindow(tk.Tk):
         # Configure common styles
         style.configure("Treeview", rowheight=28)
         style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"))
+        self._configure_heat_styles()
+
+    def _configure_heat_styles(self):
+        """Register calendar heat map button styles (light/dark aware)."""
+        style = ttk.Style()
+        dark = getattr(self, "_dark_mode", False)
+        colors = _HEAT_COLORS_DARK if dark else _HEAT_COLORS_LIGHT
+        fgs = _HEAT_FG_DARK if dark else _HEAT_FG_LIGHT
+        for i in range(5):
+            style.configure(f"Heat{i}.TButton", background=colors[i], foreground=fgs[i])
+            style.map(f"Heat{i}.TButton", background=[("active", colors[i])])
 
     def _set_light_theme(self, style):
+        self._dark_mode = False
         style.theme_use("clam")
         style.configure(".", background="#ffffff", foreground="#333333")
         style.configure("TFrame", background="#ffffff")
@@ -311,6 +377,7 @@ class MainWindow(tk.Tk):
         style.configure("Horizontal.TScrollbar", background="#f0f0f0")
 
     def _set_dark_theme(self, style):
+        self._dark_mode = True
         style.theme_use("clam")
         bg = "#2d2d2d"
         fg = "#e0e0e0"
@@ -352,6 +419,7 @@ class MainWindow(tk.Tk):
 
         theme_names = {"light": "라이트", "dark": "다크", "system": "시스템"}
         self.status_bar.set_message(f"테마 변경: {theme_names.get(new_theme, new_theme)}")
+        self._update_calendar()  # 잔디 색상도 테마에 맞게 재적용
 
     # Calendar methods
     def _update_calendar(self):
@@ -373,6 +441,7 @@ class MainWindow(tk.Tk):
         # Days
         weeks = get_month_days(self.current_year, self.current_month)
         today = date.today()
+        heat = get_month_heat(self.current_year, self.current_month)
 
         for r, week in enumerate(weeks, 1):
             for c, day in enumerate(week):
@@ -382,10 +451,15 @@ class MainWindow(tk.Tk):
                     placeholder.grid(row=r, column=c, padx=2, pady=2, sticky="ew")
                     continue
 
+                entry_date = f"{self.current_year}-{self.current_month:02d}-{day:02d}"
+                level = _heat_level(heat.get(entry_date, 0))
+
                 btn = ttk.Button(
                     self.cal_grid, text=str(day), width=6,
                     command=lambda d=day: self._on_calendar_click(d)
                 )
+                if level > 0:
+                    btn.config(style=f"Heat{level}.TButton")
                 btn.grid(row=r, column=c, padx=2, pady=2, sticky="ew")
 
                 # Highlight today
@@ -400,13 +474,6 @@ class MainWindow(tk.Tk):
                     if (day == sd.day and self.current_month == sd.month
                         and self.current_year == sd.year):
                         btn.config(style="Accent.TButton")
-
-                # Check if entry exists for this date
-                entry_date = f"{self.current_year}-{self.current_month:02d}-{day:02d}"
-                if get_entry(entry_date):
-                    # Add a small indicator
-                    lbl = ttk.Label(btn, text="●", font=("Segoe UI", 7), foreground="#27ae60")
-                    lbl.place(relx=0.5, rely=0.85, anchor=tk.CENTER)
 
     def _on_calendar_click(self, day: int):
         entry_date = f"{self.current_year}-{self.current_month:02d}-{day:02d}"
@@ -446,6 +513,146 @@ class MainWindow(tk.Tk):
             ))
 
         self.status_bar.set_message(f"총 {len(data)}개 항목")
+        self._refresh_mood_stats()
+        self._refresh_streak()
+        self._refresh_memory_card()
+
+    # --- Feature: mood stats (기분 통계) ---
+    def _refresh_mood_stats(self):
+        try:
+            stats = get_mood_stats(self.current_year, self.current_month)
+        except Exception:
+            stats = []
+        if not stats:
+            self.mood_stats_label.config(text=f"{self.current_year}년 {self.current_month}월 기분 기록 없음")
+            return
+        top = stats[:5]
+        summary = "  ".join(f"{mood} {count}" for mood, count in top)
+        total = sum(count for _, count in stats)
+        self.mood_stats_label.config(text=f"{self.current_year}년 {self.current_month}월 기분: {summary} (총 {total}편)")
+
+    # --- Feature: writing streak (작성 스트릭) ---
+    def _refresh_streak(self):
+        try:
+            streak = get_streak()
+        except Exception:
+            streak = 0
+        if streak >= 1:
+            self.status_bar.set_streak(f"🔥 {streak}일 연속")
+        else:
+            self.status_bar.set_streak("")
+
+    def _check_milestones(self):
+        """Celebrate streak/total-count milestones once each (after saving an entry)."""
+        try:
+            streak = get_streak()
+            count = get_entry_count()
+        except Exception:
+            return
+
+        changed = False
+        for milestone in (7, 30, 100, 365):
+            if streak >= milestone > self.config.last_streak_milestone:
+                self.config.last_streak_milestone = milestone
+                changed = True
+                messagebox.showinfo(
+                    "🔥 연속 작성 달성!",
+                    f"축하합니다! {milestone}일 연속으로 일기를 쓰셨습니다.\n이 흐름, 그대로 가세요! 🎉",
+                    parent=self,
+                )
+                break
+
+        for milestone in (10, 50, 100, 200, 365, 500, 1000):
+            if count >= milestone > self.config.last_count_milestone:
+                self.config.last_count_milestone = milestone
+                changed = True
+                messagebox.showinfo(
+                    "🎉 일기 마일스톤!",
+                    f"{milestone}번째 일기를 작성하셨습니다!\n기록하는 습관이 만든 결과예요. 계속 이어가요! 📚",
+                    parent=self,
+                )
+                break
+
+        if changed:
+            save_config(self.config)
+
+    # --- Feature: on this day (작년 오늘 회상) ---
+    def _refresh_memory_card(self):
+        """Show the most recent entry written on today's month/day in a past year."""
+        today = date.today()
+        self._memory_entry_date = None
+        try:
+            memories = get_on_this_day(today.month, today.day)
+        except Exception:
+            memories = []
+        memory = next((m for m in memories if m.entry_date != today.isoformat()), None)
+
+        if not memory:
+            self.memory_frame.pack_forget()
+            return
+
+        years = today.year - int(memory.entry_date[:4])
+        label = "작년" if years == 1 else f"{years}년 전"
+        preview = memory.content[:80].replace("\n", " ") + ("..." if len(memory.content) > 80 else "")
+        self._memory_entry_date = memory.entry_date
+        self.memory_label.config(text=f"🕰 {label} 오늘({memory.entry_date}): {preview}")
+        self.memory_frame.pack(fill=tk.X, before=self.preview_pane, pady=(0, 5))
+
+    def _open_memory_entry(self):
+        if self._memory_entry_date:
+            self.current_year = int(self._memory_entry_date[:4])
+            self.current_month = int(self._memory_entry_date[5:7])
+            self._update_calendar()
+            self._select_date(self._memory_entry_date)
+
+    # --- Feature: time capsule (타임캡슐) ---
+    def _open_capsules(self):
+        CapsuleDialog(self)
+
+    def _check_due_capsules(self):
+        """Notify about time capsules that arrived (date reached). Never blocks startup."""
+        try:
+            due = get_due_capsules(today_iso())
+        except Exception:
+            return
+        if not due:
+            return
+
+        capsule = due[0]
+        answer = messagebox.askyesno(
+            "💌 타임캡슐 도착!",
+            f"과거의 당신으로부터 편지가 도착했습니다!\n\n"
+            f"작성일: {capsule.created_at[:10]}\n"
+            f"봉인 해제: {capsule.open_date}\n\n"
+            f"지금 열어보시겠습니까?",
+            parent=self,
+        )
+        if answer:
+            mark_capsule_opened(capsule.id)
+            self._show_arrived_capsule(capsule)
+
+    def _show_arrived_capsule(self, capsule):
+        win = tk.Toplevel(self)
+        win.title(f"💌 타임캡슐 - {capsule.open_date}")
+        win.geometry("480x420")
+        win.transient(self)
+        win.grab_set()
+
+        meta = ttk.Label(
+            win,
+            text=f"💌 {capsule.created_at[:10]}에 작성한 편지가 도착했습니다!",
+            font=("Segoe UI", 10, "bold"),
+        )
+        meta.pack(pady=(12, 6))
+
+        text = tk.Text(win, wrap=tk.WORD, font=("Segoe UI", 11), padx=16, pady=16,
+                       state=tk.DISABLED, relief=tk.FLAT, background="#fffdf5")
+        text.pack(fill=tk.BOTH, expand=True, padx=12)
+        text.config(state=tk.NORMAL)
+        text.insert("1.0", capsule.content)
+        text.config(state=tk.DISABLED)
+
+        ttk.Button(win, text="감사합니다, 미래의 나! 🙌", command=win.destroy).pack(pady=10)
 
     def _on_select(self, event):
         sel = self.tree.selection()
@@ -503,6 +710,8 @@ class MainWindow(tk.Tk):
         entry = get_entry(entry_date)
         if entry:
             self._select_date(entry_date)
+        # Streak/count milestones are checked right after a save attempt
+        self._check_milestones()
 
     def _select_date(self, entry_date):
         """Select a date in the tree and update preview."""
@@ -600,6 +809,7 @@ class MainWindow(tk.Tk):
         self.config = new_config
         save_config(new_config)
         self._apply_theme(new_config.theme)
+        self._update_calendar()  # 테마 변경 시 잔디 색상 재적용
         # Update editor font size for future dialogs
         self.status_bar.set_message("설정이 저장되었습니다")
 
@@ -802,6 +1012,9 @@ class SettingsDialog(tk.Toplevel):
             preview_theme=self.preview_theme_var.get(),
             enable_wal=self.wal_var.get(),
             backup_on_startup=self.backup_var.get(),
+            # Preserve milestone progress (not editable in settings)
+            last_streak_milestone=self.config.last_streak_milestone,
+            last_count_milestone=self.config.last_count_milestone,
         )
         self.callback(new_config)
         self.destroy()

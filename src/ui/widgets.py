@@ -48,6 +48,15 @@ class StatusBar(ttk.Frame):
         self.label.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         self.progress = ttk.Progressbar(self, mode="indeterminate", length=100)
+        self.streak_label = ttk.Label(self, text="", foreground="#e67e22")
+
+    def set_streak(self, text: str):
+        """Show/hide the writing streak badge (e.g. '🔥 7일 연속')."""
+        if text:
+            self.streak_label.config(text=text)
+            self.streak_label.pack(side=tk.RIGHT, padx=(5, 10))
+        else:
+            self.streak_label.pack_forget()
 
     def set_message(self, message: str):
         self.message_var.set(message)

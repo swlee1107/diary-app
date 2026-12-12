@@ -4,8 +4,10 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from src.config import load_config
+from src.data.prompts import get_today_prompt
 from src.db import get_entry, upsert_entry
-from src.ui.widgets import MoodComboBox, TagEntry, Toolbar
+from src.ui.widgets import LineNumberCanvas, MoodComboBox, TagEntry, Toolbar, Tooltip
+from src.utils.date_utils import today_iso
 
 
 class EditorDialog(tk.Toplevel):
@@ -72,6 +74,10 @@ class EditorDialog(tk.Toplevel):
         self.word_count_var = tk.StringVar(value="단어: 0 | 문자: 0")
         ttk.Label(toolbar, textvariable=self.word_count_var, foreground="gray").pack(side=tk.RIGHT, padx=10)
 
+        # Today's question prompt (오늘의 질문) - only when writing today's entry
+        if self.entry_date == today_iso():
+            self._build_question_bar(self)
+
         # Editor area with line numbers
         editor_frame = ttk.Frame(self)
         editor_frame.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
@@ -100,6 +106,33 @@ class EditorDialog(tk.Toplevel):
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
         # Focus editor
+        self.editor.focus_set()
+
+    def _build_question_bar(self, parent):
+        """오늘의 질문 바: 클릭하면 본문에 질문을 삽입합니다."""
+        bar = ttk.Frame(parent)
+        bar.pack(fill=tk.X, padx=10, pady=(8, 0))
+
+        self.today_prompt = get_today_prompt()
+        label = ttk.Label(
+            bar,
+            text=f"💡 오늘의 질문: {self.today_prompt}",
+            foreground="#7f8c8d", font=("Segoe UI", 9),
+            wraplength=600, justify=tk.LEFT, cursor="hand2",
+        )
+        label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        label.bind("<Button-1>", lambda e: self._insert_prompt())
+        Tooltip(label, "클릭하면 질문이 본문에 삽입됩니다")
+
+        ttk.Button(bar, text="➕ 삽입", width=8, command=self._insert_prompt).pack(
+            side=tk.RIGHT, padx=(5, 0)
+        )
+
+    def _insert_prompt(self):
+        current = self.editor.get("1.0", "end-1c")
+        if self.today_prompt in current:
+            return  # 이미 삽입됨
+        self.editor.insert("1.0", f"{self.today_prompt}\n\n")
         self.editor.focus_set()
 
     def _setup_bindings(self):

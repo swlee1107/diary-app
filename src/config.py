@@ -49,6 +49,10 @@ class AppConfig:
     enable_wal: bool = True
     backup_on_startup: bool = False
 
+    # Milestones (celebrated once)
+    last_streak_milestone: int = 0   # 마지막으로 축하한 연속 작성일
+    last_count_milestone: int = 0    # 마지막으로 축하한 총 일기 개수
+
 
 DEFAULT_CONFIG = AppConfig()
 
